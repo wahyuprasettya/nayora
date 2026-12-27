@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="green" x2="1" y2="1">
+      <stop stop-color="#08a653"/>
+      <stop offset="1" stop-color="#057742"/>
+    </linearGradient>
+    <mask id="notch" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="56" cy="9" r="8" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#green)" mask="url(#notch)"/>
+  <circle cx="56" cy="9" r="5" fill="#4aca76"/>
+  <path fill="#fff" d="M18 46V19h7l12 15V19h8v27h-7L26 31v15z"/>
+</svg>

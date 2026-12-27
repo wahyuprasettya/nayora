@@ -1,0 +1,195 @@
+.teams-page {
+  padding: clamp(110px, 13vw, 165px) 0 clamp(64px, 9vw, 120px);
+  color: var(--ink);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.teams-heading {
+  padding-bottom: clamp(24px, 4vw, 48px);
+  border-bottom: 1px solid var(--line);
+}
+
+.teams-heading h1 {
+  margin: 0 0 20px;
+  font-size:calc(clamp(3.25rem, 10vw, 8.5rem) * var(--heading-scale, 1));
+  line-height: .97;
+  letter-spacing: -.075em;
+}
+
+.teams-heading p {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--muted);
+  font-size:calc(clamp(1rem, 2.1vw, 1.375rem) * var(--body-scale, 1));
+}
+
+.teams-owner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 3vw, 28px);
+  margin-top: 18px;
+  padding: clamp(14px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.teams-owner-avatar {
+  flex: none;
+}
+
+.teams-owner-avatar span {
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 11vw, 104px);
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--sample-surface);
+  color: var(--green-dark);
+  font-size: calc(clamp(1.6rem, 4vw, 3rem) * var(--body-scale, 1));
+  font-weight: 800;
+  line-height: 1;
+}
+.teams-owner-caption p {
+  margin: 0 0 4px;
+  color: var(--green-dark);
+  font-size:calc(.875rem * var(--label-scale, 1));
+  font-weight: 700;
+}
+
+.teams-owner-caption h3,
+.teams-directory > h2,
+.teams-roster h2,
+.teams-contact h2 {
+  margin: 0;
+  font-size:calc(clamp(1.4rem, 3vw, 2.4rem) * var(--heading-scale, 1));
+  line-height: 1.2;
+  letter-spacing: -.045em;
+}
+
+.teams-directory {
+  margin: clamp(36px, 6vw, 76px) 0;
+}
+
+.teams-profiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 22px);
+  margin-top: 18px;
+}
+
+.teams-profile {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: clamp(12px, 2vw, 24px);
+  padding: clamp(14px, 2.5vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.teams-profile-photo {
+  width: clamp(56px, 9vw, 96px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.teams-initials {
+  display: grid;
+  place-items: center;
+  color: var(--green-dark);
+  background: var(--sample-surface);
+  font-size:calc(clamp(1.25rem, 2.5vw, 2rem) * var(--body-scale, 1));
+  font-weight: 700;
+}
+
+.teams-profile h3 {
+  margin: 0;
+  font-size:calc(clamp(1rem, 2vw, 1.5rem) * var(--heading-scale, 1));
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+.teams-profile div > span,
+.teams-profile-note,
+.teams-roster p {
+  color: var(--muted);
+}
+
+.teams-profile div > span,
+.teams-owner-caption > span {
+  display: block;
+  margin-top: 5px;
+  font-size:calc(.9375rem * var(--body-scale, 1));
+}
+
+.teams-profile-note {
+  margin: 14px 0 0;
+  font-size:calc(.875rem * var(--label-scale, 1));
+}
+
+.teams-roster {
+  padding-top: clamp(24px, 4vw, 50px);
+  border-top: 1px solid var(--line);
+}
+
+.teams-roster p {
+  margin: 8px 0 0;
+}
+
+.teams-roster ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: clamp(22px, 4vw, 42px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teams-roster li {
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+
+.teams-roster h3 {
+  margin: 0;
+  font-size:calc(1.125rem * var(--heading-scale, 1));
+}
+
+.teams-contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 28px;
+  margin-top: clamp(42px, 8vw, 92px);
+  padding: clamp(22px, 5vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--sample-surface);
+}
+
+@media (max-width: 900px) {
+  .teams-profiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .teams-roster ul {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 320px) {
+  .teams-profiles {
+    grid-template-columns: 1fr;
+  }
+}
