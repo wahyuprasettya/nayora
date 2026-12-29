@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { validatePost } from "../post.js";
 import { openDatabase } from "./database.js";
-import { defaultText, editableText, legacyProductHeadingParts, maxSiteText, maxSiteUrl, maxTeamPhotoBytes, productHeadingKey, siteSettings, teamPhotoTypes, validSiteSetting, validSiteUrl } from "../site-content.js";
+import { defaultText, editableText, legacyProductHeadingParts, maxSiteText, maxSiteUrl, maxTeamPhotoBytes, productHeadingKey, siteSettings, teamPhotoTypes, validSiteSetting } from "../site-content.js";
 import { typographyPages, validTypographyValue } from "../typography.js";
 
 const sessionLifetime = 8 * 60 * 60;
@@ -169,6 +170,15 @@ export function createApi({ origin, secure, file = "data/blog.sqlite" }) {
         return send(200, db.prepare("SELECT id, title, slug, published FROM posts ORDER BY id DESC").all());
       }
 
+      if (method === "POST" && path === "/api/admin/posts/import") {
+        const data = await readJson(req, 12 * 1024 * 1024);
+        if (!Array.isArray(data?.posts) || !data.posts.length || data.posts.length > 100 || typeof data.published !== "boolean") {
+          throw badRequest("Kirim 1–100 artikel dan pilih status penerbitan.");
+        }
+        const posts = data.posts.map((input) => validatePost({ ...input, published: data.published }));
+        return send(200, savePosts(db, posts));
+      }
+
       const item = path.match(/^\/api\/admin\/posts\/([1-9]\d{0,14})$/);
       const id = item ? Number(item[1]) : null;
       const existing = id && db.prepare("SELECT * FROM posts WHERE id = ?").get(id);
@@ -180,22 +190,8 @@ export function createApi({ origin, secure, file = "data/blog.sqlite" }) {
       }
       if ((method === "POST" && path === "/api/admin/posts") || (method === "PUT" && item)) {
         const post = validatePost(await readJson(req), existing);
-        const nowPublished = post.published ? existing?.published_at ?? new Date().toISOString() : null;
-        const fields = [
-          post.slug, post.title, post.excerpt, post.body, Number(post.published), nowPublished,
-          post.cover_url, post.cover_alt, post.cover_credit, post.cover_source,
-        ];
-        if (existing) {
-          db.prepare(`
-            UPDATE posts SET slug=?, title=?, excerpt=?, body=?, published=?, published_at=?,
-            cover_url=?, cover_alt=?, cover_credit=?, cover_source=? WHERE id=?
-          `).run(...fields, id);
-        } else {
-          db.prepare(`
-            INSERT INTO posts (slug,title,excerpt,body,published,published_at,cover_url,cover_alt,cover_credit,cover_source)
-            VALUES (?,?,?,?,?,?,?,?,?,?)
-          `).run(...fields);
-        }
+        const { skipped } = savePosts(db, [post], existing);
+        if (skipped.length) return fail(409, `Artikel duplikat. ${skipped[0].reason} sudah dipakai.`);
         return send(existing ? 200 : 201, { ok: true });
       }
       return fail(404, "Rute tidak ditemukan.");
@@ -301,27 +297,59 @@ function validateSiteContent(input) {
   return { revision: input.revision, text, settings, typography };
 }
 
-function validatePost(input, existing) {
-  const limits = { title: 140, slug: 100, excerpt: 320, body: 25_000 };
-  const post = {};
-  for (const [key, limit] of Object.entries(limits)) {
-    const value = input?.[key];
-    if (typeof value !== "string" || !value.trim() || value.length > limit) {
-      throw badRequest(`Kolom ${key} wajib diisi, maksimal ${limit} karakter.`);
+function normalizeText(text) {
+  return text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+export function savePosts(db, posts, existing) {
+  const titles = new Set();
+  const bodies = new Set();
+  const slugs = new Set();
+  const skipped = [];
+  function remember(post) {
+    slugs.add(post.slug);
+    titles.add(normalizeText(post.title));
+    bodies.add(normalizeText(post.body));
+  }
+
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const row of db.prepare("SELECT slug,title,body FROM posts WHERE id != ?").iterate(existing?.id ?? 0)) {
+      remember(row);
     }
-    post[key] = value.trim();
+    const insert = db.prepare(`
+      INSERT INTO posts (slug,title,excerpt,body,published,published_at,cover_url,cover_alt,cover_credit,cover_source)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+    `);
+    for (const [index, post] of posts.entries()) {
+      const reason = slugs.has(post.slug) ? "Slug" : titles.has(normalizeText(post.title)) ? "Judul"
+        : bodies.has(normalizeText(post.body)) ? "Isi artikel" : null;
+      if (reason) {
+        skipped.push({ index: index + 1, reason });
+        continue;
+      }
+      if (post.published && post.body.includes("[Tulis:")) {
+        throw badRequest(`Artikel ke-${index + 1} masih berisi petunjuk kerangka.`);
+      }
+      const fields = [
+        post.slug, post.title, post.excerpt, post.body, Number(post.published),
+        post.published ? existing?.published_at ?? new Date().toISOString() : null,
+        post.cover_url, post.cover_alt, post.cover_credit, post.cover_source,
+      ];
+      if (existing) {
+        db.prepare(`
+          UPDATE posts SET slug=?, title=?, excerpt=?, body=?, published=?, published_at=?,
+          cover_url=?, cover_alt=?, cover_credit=?, cover_source=? WHERE id=?
+        `).run(...fields, existing.id);
+      } else {
+        insert.run(...fields);
+      }
+      remember(post);
+    }
+    db.exec("COMMIT");
+    return { saved: posts.length - skipped.length, skipped };
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
   }
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)) throw badRequest("Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung.");
-  if (typeof input.published !== "boolean") throw badRequest("Status penerbitan tidak valid.");
-  const coverLimits = { cover_url: 1024, cover_alt: 240, cover_credit: 160, cover_source: 1024 };
-  for (const [key, limit] of Object.entries(coverLimits)) {
-    const value = input[key] === undefined ? existing?.[key] ?? "" : input[key];
-    if (typeof value !== "string" || value.length > limit) throw badRequest(`Kolom ${key} tidak valid.`);
-    post[key] = value.trim();
-  }
-  if (post.cover_url && !validSiteUrl(post.cover_url, "media")) throw badRequest("URL sampul tidak valid.");
-  if (post.cover_source && (!post.cover_source.startsWith("https://") || !validSiteUrl(post.cover_source, "link"))) {
-    throw badRequest("Tautan sumber foto harus berupa URL HTTPS.");
-  }
-  return { ...post, published: input.published };
 }

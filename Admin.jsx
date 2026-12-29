@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { request } from "./api-client.js";
-import { DraftGenerator, makeSlug } from "./DraftGenerator.jsx";
+import { DraftGenerator } from "./DraftGenerator.jsx";
+import { makeSlug } from "./post.js";
 import { ArticleEditor } from "./ArticleEditor.jsx";
 import { teamPhotoTypes } from "./site-content.js";
 import { useUnsavedChanges } from "./useUnsavedChanges.js";
@@ -104,9 +105,11 @@ export function Admin({ generator = false }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [jsonMode, setJsonMode] = useState(() => new URLSearchParams(location.search).get("mode") === "json");
+  const [jsonSource, setJsonSource] = useState("");
   const dirty = editor !== null && JSON.stringify(editor) !== JSON.stringify(original);
 
-  useUnsavedChanges(dirty);
+  useUnsavedChanges(dirty || Boolean(jsonSource.trim()));
 
   const refresh = async () => setPosts(await request(endpoint));
 
@@ -141,10 +144,23 @@ export function Admin({ generator = false }) {
     void run(async () => {
       const slug = editor.slug.trim() || original?.slug || makeSlug(editor.title, posts);
       await request(editor.id ? `${endpoint}/${editor.id}` : endpoint, editor.id ? "PUT" : "POST", { ...editor, slug, published: Boolean(editor.published) });
+      if (jsonMode) setJsonSource("");
       setEditor(null);
       setOriginal(null);
       await refresh();
       setNotice(editor.published ? "Artikel tersimpan dan tampil di blog." : "Draf artikel tersimpan.");
+    });
+  }
+
+  function importPosts(batch, publish) {
+    if (publish && !confirm(`Terbitkan hingga ${batch.length} artikel ke blog publik sekarang? Duplikat akan dilewati.`)) return;
+    void run(async () => {
+      const { saved, skipped } = await request(`${endpoint}/import`, "POST", { posts: batch, published: publish });
+      if (saved) setJsonSource("");
+      const details = skipped.map(({ index, reason }) => `#${index} (${reason})`).join(", ");
+      setNotice(`${saved} artikel ${publish ? "diterbitkan" : "disimpan sebagai draf"}. ${skipped.length} duplikat dilewati. ${details}`);
+      window.scrollTo(0, 0);
+      await refresh();
     });
   }
 
@@ -163,6 +179,7 @@ export function Admin({ generator = false }) {
     setNotice("");
     setOriginal(generated ? null : value);
     setEditor(value);
+    if (generated) window.scrollTo(0, 0);
   }
 
   function closeEditor() {
@@ -198,12 +215,13 @@ export function Admin({ generator = false }) {
             {editor && <button type="button" className="admin-back-link" onClick={closeEditor} disabled={busy}>{generator ? "Kembali ke generator" : "Kembali ke daftar artikel"}</button>}
             <h1>{editor ? (editor.id ? "Edit artikel" : "Artikel baru") : generator ? "Generator draf" : "Artikel blog"}</h1>
             <p>{editor ? "Isi artikel, atur sampul, lalu pilih apakah akan disimpan sebagai draf atau diterbitkan."
-              : generator ? "Mulai dari topik dan format, lalu lengkapi kerangka di editor."
+              : generator ? "Buat kerangka dari topik atau masukkan artikel dalam format JSON. Periksa hasilnya di editor sebelum menyimpan."
               : "Buat, edit, atau hapus artikel yang tampil di Blog Nayora."}</p>
           </div>
           {!generator && ready && posts !== null && !editor && (
             <div className="admin-heading-actions">
               <a className="button cms-secondary" href="/admin?tab=generator">Buat dari kerangka</a>
+              <a className="button cms-secondary" href="/admin?tab=generator&mode=json">Buat dari JSON</a>
               <button type="button" className="button button-primary" disabled={busy} onClick={() => openEditor({ ...empty })}>Artikel baru</button>
             </div>
           )}
@@ -220,7 +238,10 @@ export function Admin({ generator = false }) {
                 <div><dt>Draf</dt><dd>{posts.length - published}</dd></div>
               </dl>
             )}
-            {generator && !editor && <DraftGenerator posts={posts} onDraft={(draft) => openEditor(draft, true)} />}
+            {generator && !editor && (
+              <DraftGenerator posts={posts} busy={busy} onImport={importPosts} onDraft={(draft) => openEditor(draft, true)}
+                jsonMode={jsonMode} setJsonMode={setJsonMode} jsonSource={jsonSource} setJsonSource={setJsonSource} />
+            )}
             {editor && (
               <ArticleEditor article={editor} wasPublished={Boolean(original?.published)} busy={busy}
                 onChange={(key, value) => setEditor((current) => ({ ...current, [key]: value }))}

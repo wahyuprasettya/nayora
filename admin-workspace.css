@@ -282,6 +282,20 @@
   max-width: 100%;
 }
 
+.admin-generator {
+  max-width: 48rem;
+  padding: clamp(14px, 3vw, 30px);
+}
+
+.admin-generator .admin-json-input {
+  font: .9375rem/1.5 var(--mono);
+}
+
+.admin-json-actions {
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+
 .admin-content-table {
   margin: 0 0 12px;
 }
